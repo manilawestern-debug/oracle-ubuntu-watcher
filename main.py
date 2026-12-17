@@ -25,7 +25,7 @@ AVAILABILITY_DOMAINS = [
     if ad.strip()
 ]
 
-# Instance Specs: Always Free Ampere ARM (1 OCPU, 6 GB RAM, Shielded)
+# Instance Specs: Always Free Ampere ARM (1 OCPU, 6 GB RAM)
 SHAPE = os.environ.get("OCI_SHAPE", "VM.Standard.A1.Flex")
 OCPUS = float(os.environ.get("OCI_OCPUS", "1"))
 MEMORY_GB = float(os.environ.get("OCI_MEMORY_GB", "6"))
@@ -37,7 +37,7 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
 RETRY_INTERVAL = int(os.environ.get("RETRY_INTERVAL", "60"))
-status_log = "Starting OCI capacity watcher (Ubuntu 24.04 / 1 OCPU / 6GB RAM / Shielded)..."
+status_log = "Starting OCI capacity watcher (Ubuntu 24.04 / 1 OCPU / 6GB RAM)..."
 
 def notify(message):
     print(message, flush=True)
@@ -96,12 +96,6 @@ def create_instance_loop():
                     shape_config=oci.core.models.LaunchInstanceShapeConfigDetails(
                         ocpus=OCPUS,
                         memory_in_gbs=MEMORY_GB,
-                    ),
-                    platform_config=oci.core.models.LaunchInstancePlatformConfig(
-                        type="GENERIC_BM",
-                        is_secure_boot_enabled=True,
-                        is_trusted_platform_module_enabled=True,
-                        is_measured_boot_enabled=True,
                     ),
                     source_details=oci.core.models.InstanceSourceViaImageDetails(
                         source_type="image",
