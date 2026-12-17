@@ -18,10 +18,6 @@ CONFIG = {
 
 COMPARTMENT_ID = os.environ.get("OCI_COMPARTMENT_ID")
 SUBNET_ID = os.environ.get("OCI_SUBNET_ID")
-IMAGE_ID = os.environ.get(
-    "OCI_IMAGE_ID",
-    "ocid1.image.oc1.ap-singapore-1.aaaaaaaasfd4dtdnlhdzmhourzf5xvejewlubymjbqvph54xcekmlrk6pw7q"
-)
 SSH_PUBLIC_KEY = os.environ.get("OCI_SSH_PUBLIC_KEY")
 AVAILABILITY_DOMAINS = [
     ad.strip()
@@ -35,7 +31,7 @@ OCPUS = float(os.environ.get("OCI_OCPUS", "1"))
 MEMORY_GB = float(os.environ.get("OCI_MEMORY_GB", "6"))
 BOOT_VOLUME_GB = int(os.environ.get("OCI_BOOT_VOLUME_GB", "50"))
 
-# Notifications (Discord o Telegram)
+# Notifications
 DISCORD_WEBHOOK = os.environ.get("DISCORD_WEBHOOK", "")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -57,10 +53,36 @@ def notify(message):
         except Exception as e:
             print(f"Telegram notify error: {e}", flush=True)
 
+def get_latest_ubuntu_image(compute_client):
+    custom_id = os.environ.get("OCI_IMAGE_ID", "").strip()
+    if custom_id:
+        return custom_id
+    images = compute_client.list_images(
+        compartment_id=COMPARTMENT_ID,
+        operating_system="Canonical Ubuntu",
+        operating_system_version="24.04",
+        shape=SHAPE,
+        sort_by="TIMECREATED",
+        sort_order="DESC",
+    ).data
+    for img in images:
+        if "Minimal" not in img.display_name:
+            return img.id
+    return images[0].id
+
 def create_instance_loop():
     global status_log
     compute_client = oci.core.ComputeClient(CONFIG)
     attempt = 0
+
+    try:
+        image_id = get_latest_ubuntu_image(compute_client)
+        status_log = f"Nahanap ang latest Ubuntu 24.04 image: {image_id}"
+        print(status_log, flush=True)
+    except Exception as e:
+        status_log = f"Error sa pagkuha ng Ubuntu image: {str(e)}"
+        print(status_log, flush=True)
+        return
 
     while True:
         for ad in AVAILABILITY_DOMAINS:
@@ -83,7 +105,7 @@ def create_instance_loop():
                     ),
                     source_details=oci.core.models.InstanceSourceViaImageDetails(
                         source_type="image",
-                        image_id=IMAGE_ID,
+                        image_id=image_id,
                         boot_volume_size_in_gbs=BOOT_VOLUME_GB,
                     ),
                     create_vnic_details=oci.core.models.CreateVnicDetails(
